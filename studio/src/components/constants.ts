@@ -16,6 +16,7 @@ export const WATERMARK_SOURCES = [
   { src: '/splash_logo_padded.png',  label: 'Splash Logo (Padded)' },
   { src: '/splash_logo_round.png',   label: 'Splash Logo (Round)' },
   { src: '/app-icon.png',            label: 'App Icon' },
+  { src: '/white-bg.png',            label: 'White Background' },
 ]
 
 export function makeRawUrl(repoRelPath: string): string {
