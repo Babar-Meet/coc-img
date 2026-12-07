@@ -6,7 +6,7 @@ import {
 import type { LibraryItem, HttpStatus } from './types'
 import type { FetchState } from '../hooks/useLibrary'
 import type { CategoryDef } from '../hooks/useCategories'
-import { TH_LEVELS, makeRawUrl } from './constants'
+import { TH_LEVELS, makeRawUrl, subLabel } from './constants'
 
 interface CategoriesHandle {
   all: CategoryDef[]
@@ -79,6 +79,7 @@ function subColor(sub: string) {
   const map: Record<string, string> = {
     War: '#f87171', Farming: '#86efac', Progress: '#93c5fd',
     Art: '#c084fc', Rank: '#fbbf24', Simple: '#67e8f9',
+    Casual: '#a78bfa', Event: '#fb923c', Cookbook: '#f472b6', Impossible: '#f43f5e',
   }
   return map[sub] ?? 'var(--text-mid)'
 }
@@ -360,7 +361,7 @@ export default function LibraryTab({
             },
             {
               label: 'Sub-folder', value: genSub,
-              opts: (catRoots[genRoot]?.subs ?? []).map(s => ({ v: s, l: s })),
+              opts: (catRoots[genRoot]?.subs ?? []).map(s => ({ v: s, l: subLabel(s) })),
               onChange: (v: string) => { setGenSub(v); setGenResult(null) },
             },
           ] as const).map(({ label, value, opts, onChange }) => (
@@ -501,7 +502,7 @@ export default function LibraryTab({
 
               {filterTH && availSubs.length > 0 && <span style={{ color: 'var(--border)', fontSize: 12 }}>|</span>}
               {filterTH && availSubs.map(sub => (
-                <Pill key={sub} label={sub} active={filterSub === sub}
+                <Pill key={sub} label={subLabel(sub)} active={filterSub === sub}
                   onClick={() => setFilterSub(filterSub === sub ? null : sub)}
                   onClear={() => setFilterSub(null)} />
               ))}
@@ -569,7 +570,7 @@ export default function LibraryTab({
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {category && <Badge label={catRoots[category]?.label ?? category} color="var(--accent)" />}
                     {th        && <Badge label={th.replace('_', ' ')} color={thColor(th)} />}
-                    {sub       && <Badge label={sub} color={subColor(sub)} />}
+                    {sub       && <Badge label={subLabel(sub)} color={subColor(sub)} />}
                   </div>
 
                   {/* Notes */}

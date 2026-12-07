@@ -201,3 +201,167 @@ export function scalePhotoTo(photo: PhotoTransform, percent: number): PhotoTrans
 export function clampRotation(deg: number): number {
   return normalizeAngle(deg)
 }
+
+export interface SnapGuide {
+  axis: 'x' | 'y'
+  pos: number
+}
+
+const SNAP_THRESHOLD_PX = 10
+
+/** Snap a moving rect to nearby target edges (Magnet mode). */
+export function snapMoveRect(
+  rect: Rect,
+  targets: Rect[],
+  screenScale: number,
+): { rect: Rect; guides: SnapGuide[] } {
+  const threshold = screenScale > 0 ? SNAP_THRESHOLD_PX / screenScale : 10
+  const guides: SnapGuide[] = []
+  let bestDx = threshold + 1
+  let snapX: number | null = null
+  let guideX: number | null = null
+
+  let bestDy = threshold + 1
+  let snapY: number | null = null
+  let guideY: number | null = null
+
+  const xEdges = [rect.x, rect.x + rect.width]
+  const yEdges = [rect.y, rect.y + rect.height]
+
+  for (const t of targets) {
+    const txEdges = [t.x, t.x + t.width]
+    for (let i = 0; i < 2; i++) {
+      for (const tx of txEdges) {
+        const d = tx - xEdges[i]
+        if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDx)) {
+          bestDx = d
+          snapX = rect.x + d
+          guideX = tx
+        }
+      }
+    }
+    const tyEdges = [t.y, t.y + t.height]
+    for (let i = 0; i < 2; i++) {
+      for (const ty of tyEdges) {
+        const d = ty - yEdges[i]
+        if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDy)) {
+          bestDy = d
+          snapY = rect.y + d
+          guideY = ty
+        }
+      }
+    }
+  }
+
+  if (guideX !== null) guides.push({ axis: 'x', pos: guideX })
+  if (guideY !== null) guides.push({ axis: 'y', pos: guideY })
+
+  return {
+    rect: {
+      ...rect,
+      x: snapX !== null ? snapX : rect.x,
+      y: snapY !== null ? snapY : rect.y,
+    },
+    guides,
+  }
+}
+
+/** Snap a resizing rect to target edges (magnet) and/or target width/height (matchSize). */
+export function snapResizeRect(
+  rect: Rect,
+  handle: HandleId,
+  targets: Rect[],
+  screenScale: number,
+  opts: { magnet: boolean; matchSize: boolean },
+): { rect: Rect; guides: SnapGuide[] } {
+  const threshold = screenScale > 0 ? SNAP_THRESHOLD_PX / screenScale : 10
+  const { sx, sy } = handleSigns(handle)
+  const guides: SnapGuide[] = []
+  let { x, y, width, height } = rect
+
+  if (opts.matchSize) {
+    if (sx !== 0) {
+      let bestDw = threshold + 1
+      let matchedW: number | null = null
+      for (const t of targets) {
+        const d = t.width - width
+        if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDw)) {
+          bestDw = d
+          matchedW = t.width
+        }
+      }
+      if (matchedW !== null) {
+        const dw = matchedW - width
+        if (sx < 0) x -= dw
+        width = matchedW
+      }
+    }
+    if (sy !== 0) {
+      let bestDh = threshold + 1
+      let matchedH: number | null = null
+      for (const t of targets) {
+        const d = t.height - height
+        if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDh)) {
+          bestDh = d
+          matchedH = t.height
+        }
+      }
+      if (matchedH !== null) {
+        const dh = matchedH - height
+        if (sy < 0) y -= dh
+        height = matchedH
+      }
+    }
+  }
+
+  if (opts.magnet) {
+    if (sx !== 0) {
+      const edgeX = sx < 0 ? x : x + width
+      let bestDx = threshold + 1
+      let guideX: number | null = null
+      for (const t of targets) {
+        for (const tx of [t.x, t.x + t.width]) {
+          const d = tx - edgeX
+          if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDx)) {
+            bestDx = d
+            guideX = tx
+          }
+        }
+      }
+      if (guideX !== null) {
+        if (sx < 0) {
+          width = Math.max(MIN_LAYER_SIZE, x + width - guideX)
+          x = guideX
+        } else {
+          width = Math.max(MIN_LAYER_SIZE, guideX - x)
+        }
+        guides.push({ axis: 'x', pos: guideX })
+      }
+    }
+    if (sy !== 0) {
+      const edgeY = sy < 0 ? y : y + height
+      let bestDy = threshold + 1
+      let guideY: number | null = null
+      for (const t of targets) {
+        for (const ty of [t.y, t.y + t.height]) {
+          const d = ty - edgeY
+          if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDy)) {
+            bestDy = d
+            guideY = ty
+          }
+        }
+      }
+      if (guideY !== null) {
+        if (sy < 0) {
+          height = Math.max(MIN_LAYER_SIZE, y + height - guideY)
+          y = guideY
+        } else {
+          height = Math.max(MIN_LAYER_SIZE, guideY - y)
+        }
+        guides.push({ axis: 'y', pos: guideY })
+      }
+    }
+  }
+
+  return { rect: { x, y, width, height }, guides }
+}

@@ -1,21 +1,48 @@
 import { useCallback, useState } from 'react'
-import type { SavedWatermarkLayer, WatermarkPreset } from '../components/types'
-import { clearWatermarkPreset, loadWatermarkPreset, saveWatermarkPreset } from '../lib/watermarkPreset'
+import type { NamedWatermarkTemplate, SavedWatermarkLayer } from '../components/types'
+import {
+  loadWatermarkTemplates,
+  parseImportedTemplates,
+  saveWatermarkTemplates,
+} from '../lib/watermarkPreset'
 
-/** The single saved watermark template, loaded from localStorage on first render. */
+/** Named watermark templates, persisted in localStorage. */
 export function useWatermarkPreset() {
-  const [preset, setPreset] = useState<WatermarkPreset | null>(() => loadWatermarkPreset())
+  const [templates, setTemplates] = useState<NamedWatermarkTemplate[]>(() => loadWatermarkTemplates())
 
-  const save = useCallback((layers: SavedWatermarkLayer[]) => {
-    const saved = saveWatermarkPreset(layers)
-    if (saved) setPreset(saved)
-    return Boolean(saved)
+  const addTemplate = useCallback((name: string, layers: SavedWatermarkLayer[]) => {
+    if (!layers.length) return false
+    const cleanName = name.trim() || `Template ${templates.length + 1}`
+    const next: NamedWatermarkTemplate = {
+      id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      savedAt: new Date().toISOString(),
+      layers,
+    }
+    const updated = [next, ...templates]
+    saveWatermarkTemplates(updated)
+    setTemplates(updated)
+    return true
+  }, [templates])
+
+  const removeTemplate = useCallback((id: string) => {
+    setTemplates(prev => {
+      const updated = prev.filter(t => t.id !== id)
+      saveWatermarkTemplates(updated)
+      return updated
+    })
   }, [])
 
-  const clear = useCallback(() => {
-    clearWatermarkPreset()
-    setPreset(null)
+  const importTemplates = useCallback((jsonText: string) => {
+    const imported = parseImportedTemplates(jsonText)
+    if (!imported.length) return 0
+    setTemplates(prev => {
+      const updated = [...imported, ...prev]
+      saveWatermarkTemplates(updated)
+      return updated
+    })
+    return imported.length
   }, [])
 
-  return { preset, save, clear }
+  return { templates, addTemplate, removeTemplate, importTemplates }
 }

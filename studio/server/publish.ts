@@ -83,7 +83,10 @@ interface RunResult {
   timedOut: boolean
 }
 
-const UNSUPPORTED_DESTINATION = 'Unsupported destination. Convert & Push writes only to Bases_img/home_village_bases (War, Farming, Progress, Art, Rank) or army_img (War, Farming, Rank, Simple), under TH_1 to TH_18.'
+const ALLOWED_LIST_TEXT = Object.entries(ALLOWED_CATEGORIES)
+  .map(([key, def]) => `${key} (${def.subs.join(', ')})`)
+  .join(' or ')
+const UNSUPPORTED_DESTINATION = `Unsupported destination. Convert & Push writes only to ${ALLOWED_LIST_TEXT}, under ${TH_LEVELS[0]} to ${TH_LEVELS[TH_LEVELS.length - 1]}.`
 
 function failure(status: number, error: string, extra?: Omit<ApiFailure, 'ok' | 'error'>): ApiResult<never> {
   return { status, body: { ok: false, error, ...extra } }

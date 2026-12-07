@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ALLOWED_CATEGORIES } from '../shared/studioConfig'
 
 export interface CategoryDef {
   key: string        // repo path prefix, e.g. "clan_capital_img"
@@ -10,22 +11,13 @@ export interface CategoryDef {
 
 const STORAGE_KEY = 'coc-studio-categories'
 
-const BUILT_IN: CategoryDef[] = [
-  {
-    key: 'Bases_img/home_village_bases',
-    label: 'Home Village Bases',
-    thPath: 'Bases_img/home_village_bases/{TH}',
-    subs: ['War', 'Farming', 'Progress', 'Art', 'Rank'],
-    builtin: true,
-  },
-  {
-    key: 'army_img',
-    label: 'Army Images',
-    thPath: 'army_img/{TH}',
-    subs: ['War', 'Farming', 'Rank', 'Simple'],
-    builtin: true,
-  },
-]
+const BUILT_IN: CategoryDef[] = Object.entries(ALLOWED_CATEGORIES).map(([key, def]) => ({
+  key,
+  label: def.label,
+  thPath: `${key}/{TH}`,
+  subs: [...def.subs],
+  builtin: true,
+}))
 
 function loadCustom(): CategoryDef[] {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') } catch { return [] }

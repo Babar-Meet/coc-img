@@ -21,7 +21,7 @@ export type CategoryType = 'Bases_img' | 'army_img' | string
 
 export interface FolderPath {
   root: CategoryType
-  th: string           // TH_1 .. TH_18
+  th: string           // TH_1 .. TH_19
   sub: string          // War | Farming | Progress | Art | Rank | Simple
 }
 

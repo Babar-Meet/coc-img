@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Download, Image, Loader, RotateCcw, Upload } from 'lucide-react'
-import type { CanvasTool, FolderPath, LibraryItem, PhotoTransform, SavedWatermarkLayer, Selection, WatermarkLayer } from './types'
-import { ALLOWED_CATEGORIES, CANVAS_H, CANVAS_W, TH_LEVELS, makeRawUrl, randomId, sanitizeFilename } from './constants'
+import type { CanvasTool, FolderPath, LibraryItem, NamedWatermarkTemplate, PhotoTransform, SavedWatermarkLayer, Selection, SnapOptions, WatermarkLayer } from './types'
+import { ALLOWED_CATEGORIES, CANVAS_H, CANVAS_W, TH_LEVELS, makeRawUrl, randomId, sanitizeFilename, subLabel } from './constants'
 import Canvas from './Canvas'
 import LayerPanel from './LayerPanel'
 import NumberField from './NumberField'
@@ -41,6 +41,7 @@ function toSavedWatermark(layer: WatermarkLayer): SavedWatermarkLayer {
     x: layer.x, y: layer.y, width: layer.width, height: layer.height,
     rotation: layer.rotation, opacity: layer.opacity,
     flipX: layer.flipX, flipY: layer.flipY, lockAspect: layer.lockAspect,
+    ...(layer.corners ? { corners: layer.corners } : {}),
   }
 }
 
@@ -60,10 +61,11 @@ export default function EditorTab({ onExported, categories }: Props) {
 
   const { layers, selectedId, setSelectedId, addLayer, updateLayer, removeLayer, moveUp, moveDown, clearLayers, replaceLayers } = useLayers()
   const [tool, setTool] = useState<CanvasTool>('select')
+  const [snapOptions, setSnapOptions] = useState<SnapOptions>({ magnet: true, matchSize: true })
   const [folder, setFolder] = useState<FolderPath>({ root: 'Bases_img/home_village_bases', th: 'TH_18', sub: 'Progress' })
   const [exportNote, setExportNote] = useState('')
   const publish = usePublish()
-  const { preset, save: saveTemplate, clear: clearTemplate } = useWatermarkPreset()
+  const { templates, addTemplate, removeTemplate, importTemplates } = useWatermarkPreset()
 
   const updatePhoto = useCallback((patch: Partial<PhotoTransform>) => {
     setPhoto(prev => {
@@ -135,28 +137,38 @@ export default function EditorTab({ onExported, categories }: Props) {
   // Saved watermark template (S15)
   const canSaveTemplate = layers.some(layer => layer.visible)
 
-  const applyWatermarkTemplate = useCallback(() => {
-    if (!preset) return
+  const applyWatermarkTemplate = useCallback((template: NamedWatermarkTemplate) => {
     pushHistory()
-    const next: WatermarkLayer[] = preset.layers.map(saved => {
+    const next: WatermarkLayer[] = template.layers.map(saved => {
       const initial = { x: saved.x, y: saved.y, width: saved.width, height: saved.height, rotation: saved.rotation, opacity: saved.opacity }
       return {
         id: randomId(8), src: saved.src, label: saved.label, ...initial,
-        visible: true, flipX: saved.flipX, flipY: saved.flipY, lockAspect: saved.lockAspect, initial,
+        visible: true, flipX: saved.flipX, flipY: saved.flipY, lockAspect: saved.lockAspect,
+        ...(saved.corners ? { corners: saved.corners } : {}),
+        initial,
       }
     })
     replaceLayers(next)
     setSelectedId(next.length ? next[next.length - 1].id : null)
     setPhotoSelected(false)
-  }, [preset, pushHistory, replaceLayers, setSelectedId])
+  }, [pushHistory, replaceLayers, setSelectedId])
 
-  const saveWatermarkTemplate = useCallback(() => {
+  const saveWatermarkTemplate = useCallback((name: string) => {
     const visible = layers.filter(layer => layer.visible)
     if (!visible.length) return
-    saveTemplate(visible.map(toSavedWatermark))
-  }, [layers, saveTemplate])
+    addTemplate(name, visible.map(toSavedWatermark))
+  }, [layers, addTemplate])
 
-  const clearWatermarkTemplate = useCallback(() => clearTemplate(), [clearTemplate])
+  const exportWatermarkTemplates = useCallback(() => {
+    if (!templates.length) return
+    const blob = new Blob([JSON.stringify(templates, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'coc-studio-templates.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }, [templates])
 
   useEffect(() => () => {
     for (const url of objectUrlsRef.current) URL.revokeObjectURL(url)
@@ -190,13 +202,14 @@ export default function EditorTab({ onExported, categories }: Props) {
 
   const rootKeys = Object.keys(categories)
   const currentRoot = categories[folder.root] ?? (rootKeys.length ? categories[rootKeys[0]] : undefined)
-  const folderPath = currentRoot ? `${currentRoot.thPath(folder.th)}/${folder.sub}` : ''
+  const activeSub = currentRoot?.subs.includes(folder.sub) ? folder.sub : (currentRoot?.subs[0] ?? '')
+  const folderPath = currentRoot ? `${currentRoot.thPath(folder.th)}/${activeSub}` : ''
 
   const allowedCategory = ALLOWED_CATEGORIES[folder.root]
   const publishDestination = allowedCategory
     && TH_LEVELS.includes(folder.th)
-    && allowedCategory.subs.includes(folder.sub)
-    ? { category: folder.root, th: folder.th, sub: folder.sub }
+    && allowedCategory.subs.includes(activeSub)
+    ? { category: folder.root, th: folder.th, sub: activeSub }
     : null
 
   const selection: Selection = selectedId ? { kind: 'layer', id: selectedId } : photoSelected && photo ? { kind: 'photo' } : null
@@ -289,7 +302,7 @@ export default function EditorTab({ onExported, categories }: Props) {
       const relPath = folderPath ? `${folderPath}/${filename}` : filename
       const rawUrl = makeRawUrl(relPath)
       setDownloadInfo({ filename, rawUrl })
-      onExported({ path: relPath, filename, rawUrl, note: exportNote, tags: [folder.th, folder.sub], addedAt: new Date().toISOString() })
+      onExported({ path: relPath, filename, rawUrl, note: exportNote, tags: [folder.th, activeSub], addedAt: new Date().toISOString() })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       setPhotoError(`Could not export the WebP. ${message}`)
@@ -325,10 +338,13 @@ export default function EditorTab({ onExported, categories }: Props) {
   return (
     <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
       <div className="panel" style={{ width: 230, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <LayerPanel layers={layers} selectedId={selectedId} tool={tool}
+        <LayerPanel photo={photo} photoSelected={photoSelected} onUpdatePhoto={patch => updatePhoto(patch)}
+          layers={layers} selectedId={selectedId} tool={tool}
+          snapOptions={snapOptions} onSnapOptionsChange={patch => setSnapOptions(prev => ({ ...prev, ...patch }))}
           canUndo={canUndo} canRedo={canRedo} onUndo={undoEdit} onRedo={redoEdit}
-          preset={preset} canSavePreset={canSaveTemplate}
-          onApplyPreset={applyWatermarkTemplate} onSavePreset={saveWatermarkTemplate} onClearPreset={clearWatermarkTemplate}
+          templates={templates} canSavePreset={canSaveTemplate}
+          onApplyTemplate={applyWatermarkTemplate} onSaveTemplate={saveWatermarkTemplate}
+          onDeleteTemplate={removeTemplate} onImportTemplates={importTemplates} onExportTemplates={exportWatermarkTemplates}
           onToolChange={setTool} onSelect={selectLayer} onAdd={addWatermark}
           onUpdate={updateLayerFromPanel} onRemove={removeWatermark} onMoveUp={moveUpWithHistory} onMoveDown={moveDownWithHistory} />
       </div>
@@ -354,7 +370,7 @@ export default function EditorTab({ onExported, categories }: Props) {
             )}
           </div>
         ) : (
-          <Canvas photo={photo} layers={layers} selection={selection} tool={tool}
+          <Canvas photo={photo} layers={layers} selection={selection} tool={tool} snapOptions={snapOptions}
             onSelectLayer={selectLayer} onSelectPhoto={selectPhoto} onDeselect={deselect}
             onUpdateLayer={updateLayerFromCanvas} onUpdatePhoto={updatePhotoFromCanvas}
             onGestureStart={beginGesture} onGestureEnd={endGesture} onGestureCancel={cancelGesture} canvasRef={canvasRef} />
@@ -417,9 +433,18 @@ export default function EditorTab({ onExported, categories }: Props) {
           <div className="section-label" style={{ marginBottom: 8 }}>Export Destination</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {[
-              { label: 'Category', value: folder.root, opts: rootKeys.map(k => ({ v: k, l: categories[k].label })), onChange: (v: string) => setFolder(f => ({ ...f, root: v, sub: categories[v]?.subs[0] || '' })) },
+              {
+                label: 'Category',
+                value: folder.root,
+                opts: rootKeys.map(k => ({ v: k, l: categories[k].label })),
+                onChange: (v: string) => setFolder(f => {
+                  const nextSubs = categories[v]?.subs ?? []
+                  const nextSub = nextSubs.includes(f.sub) ? f.sub : (nextSubs[0] || '')
+                  return { ...f, root: v, sub: nextSub }
+                }),
+              },
               { label: 'Town Hall', value: folder.th, opts: TH_LEVELS.map(t => ({ v: t, l: t.replace('_', ' ') })), onChange: (v: string) => setFolder(f => ({ ...f, th: v })) },
-              { label: 'Type', value: folder.sub, opts: (currentRoot?.subs || []).map(s => ({ v: s, l: s })), onChange: (v: string) => setFolder(f => ({ ...f, sub: v })) },
+              { label: 'Type', value: activeSub, opts: (currentRoot?.subs || []).map(s => ({ v: s, l: subLabel(s) })), onChange: (v: string) => setFolder(f => ({ ...f, sub: v })) },
             ].map(({ label, value, opts, onChange }) => (
               <div key={label}>
                 <div style={{ fontSize: 11, color: 'var(--text-mid)', marginBottom: 3 }}>{label}</div>
@@ -444,7 +469,7 @@ export default function EditorTab({ onExported, categories }: Props) {
         <div>
           <div className="section-label" style={{ marginBottom: 6 }}>Name</div>
           <input value={stem} onChange={event => setStem(event.target.value)}
-            placeholder={sourceName ? sourceStemOf(sourceName) : 'th18_progress_my'}
+            placeholder={sourceName ? sourceStemOf(sourceName) : `${folder.th.toLowerCase().replace('_', '')}_${activeSub.toLowerCase()}_my`}
             style={{ width: '100%', fontSize: 11 }} />
           <div style={{ fontSize: 10, color: 'var(--text-lo)', marginTop: 4 }}>
             Final file: {finalStem}_<span style={{ color: 'var(--accent)' }}>######</span>.webp — six random digits are added when you convert.

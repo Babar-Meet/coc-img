@@ -44,7 +44,7 @@ export default function PublishTab() {
     appendLog('')
     await new Promise(r => setTimeout(r, 300))
     appendLog('✓ Publish API requires the X-Studio-Request header and same-origin JSON requests')
-    appendLog('✓ Destination is allowlisted (Base/Army → TH_1..TH_18 → type); client paths are ignored')
+    appendLog('✓ Destination is allowlisted (Base/Army → TH_1..TH_19 → type); client paths are ignored')
     appendLog('✓ Filenames match <stem>_<six digits>.webp and existing files are never overwritten')
     appendLog('✓ The commit uses a temporary git index, so unrelated work cannot ride along')
     appendLog('✓ scripts/verify-secrets.mjs --staged runs before every commit')

@@ -15,6 +15,23 @@ export interface LayerSnapshot {
   opacity: number
 }
 
+export type CornerCurve = 'g1' | 'g2'
+
+export interface CornerRadii {
+  tl: number
+  tr: number
+  br: number
+  bl: number
+  curve: CornerCurve
+}
+
+export interface SnapOptions {
+  /** Magnet mode: snap nearby edges together so layers hug each other (false = Free Flow). */
+  magnet: boolean
+  /** Snap width/height to match other layers' dimensions when resizing. */
+  matchSize: boolean
+}
+
 export interface WatermarkLayer {
   id: string
   src: string
@@ -30,6 +47,8 @@ export interface WatermarkLayer {
   flipY: boolean
   /** Keep width/height proportional on handle drags and typed sizes. Per layer, not part of `initial`. */
   lockAspect: boolean
+  /** Optional per-corner rounding (tl, tr, br, bl) with G1 (circular) or G2 (squircle) curve. */
+  corners?: CornerRadii
   initial: LayerSnapshot
 }
 
@@ -46,11 +65,20 @@ export interface SavedWatermarkLayer {
   flipX: boolean
   flipY: boolean
   lockAspect: boolean
+  corners?: CornerRadii
 }
 
 /** The single saved watermark template, kept in localStorage. */
 export interface WatermarkPreset {
   version: 1
+  savedAt: string
+  layers: SavedWatermarkLayer[]
+}
+
+/** A named watermark template in the multi-template library. */
+export interface NamedWatermarkTemplate {
+  id: string
+  name: string
   savedAt: string
   layers: SavedWatermarkLayer[]
 }
@@ -64,6 +92,10 @@ export interface PhotoTransform {
   y: number
   width: number
   height: number
+  /** Keep width/height proportional on handle drags and typed sizes. Defaults to true. */
+  lockAspect?: boolean
+  /** Optional per-corner rounding (tl, tr, br, bl) with G1 (circular) or G2 (squircle) curve. */
+  corners?: CornerRadii
 }
 
 export type Selection = { kind: 'layer'; id: string } | { kind: 'photo' } | null

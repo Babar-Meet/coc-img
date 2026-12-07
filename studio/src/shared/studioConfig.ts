@@ -11,7 +11,7 @@ export const REPO_NAME = 'coc-img'
 export const BRANCH = 'main'
 export const RAW_URL_BASE = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${BRANCH}`
 
-export const TH_LEVELS = Array.from({ length: 18 }, (_, i) => `TH_${i + 1}`)
+export const TH_LEVELS = Array.from({ length: 19 }, (_, i) => `TH_${i + 1}`)
 
 export interface AllowedCategory {
   label: string
@@ -19,8 +19,23 @@ export interface AllowedCategory {
 }
 
 export const ALLOWED_CATEGORIES: Record<string, AllowedCategory> = {
-  'Bases_img/home_village_bases': { label: 'Home Village Bases', subs: ['War', 'Farming', 'Progress', 'Art', 'Rank'] },
-  army_img: { label: 'Army Images', subs: ['War', 'Farming', 'Rank', 'Simple'] },
+  'Bases_img/home_village_bases': {
+    label: 'Home Village Bases',
+    subs: ['War', 'Farming', 'Progress', 'Art', 'Rank', 'Casual', 'Impossible'],
+  },
+  army_img: {
+    label: 'Army Images',
+    subs: ['War', 'Farming', 'Rank', 'Simple', 'Casual', 'Event', 'Cookbook', 'Impossible'],
+  },
+}
+
+export const SUB_LABELS: Record<string, string> = {
+  War: 'War / CWL',
+  Event: 'Event / Temp',
+}
+
+export function subLabel(sub: string): string {
+  return SUB_LABELS[sub] ?? sub
 }
 
 export const STEM_MAX_LENGTH = 60
