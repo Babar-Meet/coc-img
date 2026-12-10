@@ -22,7 +22,7 @@ export default function PublishTab() {
     appendLog('In the Editor tab:')
     appendLog('  1. Drop a phone screenshot. It is fitted to the 1600 × 800 canvas.')
     appendLog('  2. Move/scale the photo and place your watermark layers.')
-    appendLog('  3. Choose Category, Town Hall and Type, then type a name stem.')
+    appendLog('  3. Choose Category and Town Hall, then type a name stem.')
     appendLog('  4. Press Convert & Push and confirm the card.')
     appendLog('')
     appendLog('The local studio server then:')
@@ -44,7 +44,7 @@ export default function PublishTab() {
     appendLog('')
     await new Promise(r => setTimeout(r, 300))
     appendLog('✓ Publish API requires the X-Studio-Request header and same-origin JSON requests')
-    appendLog('✓ Destination is allowlisted (Base/Army → TH_1..TH_19 → type); client paths are ignored')
+    appendLog('✓ Destination is allowlisted (Base/Army → TH_1..TH_19); client paths are ignored')
     appendLog('✓ Filenames match <stem>_<six digits>.webp and existing files are never overwritten')
     appendLog('✓ The commit uses a temporary git index, so unrelated work cannot ride along')
     appendLog('✓ scripts/verify-secrets.mjs --staged runs before every commit')
@@ -71,7 +71,7 @@ export default function PublishTab() {
             {[
               'Drop a screenshot — it fits the 1600 × 800 canvas',
               'Move/scale the photo, place watermark layers',
-              'Pick Category, Town Hall, Type and type a name',
+              'Pick Category, Town Hall and type a name',
               'Convert & Push → confirm → raw URL is copied',
             ].map((s, i) => (
               <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }}>

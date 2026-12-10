@@ -3,12 +3,9 @@ import { ALLOWED_CATEGORIES, rawUrlForPath, sanitizeStem } from '../shared/studi
 
 export * from '../shared/studioConfig'
 
-export const BASES_SUBS = [...ALLOWED_CATEGORIES['Bases_img/home_village_bases'].subs]
-export const ARMY_SUBS = [...ALLOWED_CATEGORIES.army_img.subs]
-
-export const CATEGORY_ROOTS: Record<string, { label: string; thPath: (th: string) => string; subs: string[] }> = {
-  'Bases_img/home_village_bases': { label: ALLOWED_CATEGORIES['Bases_img/home_village_bases'].label, thPath: (th: string) => `Bases_img/home_village_bases/${th}`, subs: BASES_SUBS },
-  'army_img':                     { label: ALLOWED_CATEGORIES.army_img.label,                     thPath: (th: string) => `army_img/${th}`,                     subs: ARMY_SUBS  },
+export const CATEGORY_ROOTS: Record<string, { label: string; thPath: (th: string) => string }> = {
+  'Bases_img/home_village_bases': { label: ALLOWED_CATEGORIES['Bases_img/home_village_bases'].label, thPath: (th: string) => `Bases_img/home_village_bases/${th}` },
+  'army_img':                     { label: ALLOWED_CATEGORIES.army_img.label,                     thPath: (th: string) => `army_img/${th}`                     },
 }
 
 export const WATERMARK_SOURCES = [

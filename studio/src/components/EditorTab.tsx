@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Download, Image, Loader, RotateCcw, Upload } from 'lucide-react'
 import type { CanvasTool, FolderPath, LibraryItem, NamedWatermarkTemplate, PhotoTransform, SavedWatermarkLayer, Selection, SnapOptions, WatermarkLayer } from './types'
-import { ALLOWED_CATEGORIES, CANVAS_H, CANVAS_W, TH_LEVELS, makeRawUrl, randomId, sanitizeFilename, subLabel } from './constants'
+import { ALLOWED_CATEGORIES, CANVAS_H, CANVAS_W, TH_LEVELS, makeRawUrl, randomId, sanitizeFilename } from './constants'
 import Canvas from './Canvas'
 import LayerPanel from './LayerPanel'
 import NumberField from './NumberField'
@@ -18,7 +18,7 @@ import {
 
 interface Props {
   onExported: (item: LibraryItem) => void
-  categories: Record<string, { label: string; thPath: (th: string) => string; subs: string[] }>
+  categories: Record<string, { label: string; thPath: (th: string) => string }>
 }
 
 /** Everything undo/redo restores. */
@@ -62,7 +62,7 @@ export default function EditorTab({ onExported, categories }: Props) {
   const { layers, selectedId, setSelectedId, addLayer, updateLayer, removeLayer, moveUp, moveDown, clearLayers, replaceLayers } = useLayers()
   const [tool, setTool] = useState<CanvasTool>('select')
   const [snapOptions, setSnapOptions] = useState<SnapOptions>({ magnet: true, matchSize: true })
-  const [folder, setFolder] = useState<FolderPath>({ root: 'Bases_img/home_village_bases', th: 'TH_18', sub: 'Progress' })
+  const [folder, setFolder] = useState<FolderPath>({ root: 'Bases_img/home_village_bases', th: 'TH_18' })
   const [exportNote, setExportNote] = useState('')
   const publish = usePublish()
   const { templates, addTemplate, removeTemplate, importTemplates } = useWatermarkPreset()
@@ -202,14 +202,11 @@ export default function EditorTab({ onExported, categories }: Props) {
 
   const rootKeys = Object.keys(categories)
   const currentRoot = categories[folder.root] ?? (rootKeys.length ? categories[rootKeys[0]] : undefined)
-  const activeSub = currentRoot?.subs.includes(folder.sub) ? folder.sub : (currentRoot?.subs[0] ?? '')
-  const folderPath = currentRoot ? `${currentRoot.thPath(folder.th)}/${activeSub}` : ''
+  const folderPath = currentRoot ? currentRoot.thPath(folder.th) : ''
 
   const allowedCategory = ALLOWED_CATEGORIES[folder.root]
-  const publishDestination = allowedCategory
-    && TH_LEVELS.includes(folder.th)
-    && allowedCategory.subs.includes(activeSub)
-    ? { category: folder.root, th: folder.th, sub: activeSub }
+  const publishDestination = allowedCategory && TH_LEVELS.includes(folder.th)
+    ? { category: folder.root, th: folder.th }
     : null
 
   const selection: Selection = selectedId ? { kind: 'layer', id: selectedId } : photoSelected && photo ? { kind: 'photo' } : null
@@ -302,7 +299,7 @@ export default function EditorTab({ onExported, categories }: Props) {
       const relPath = folderPath ? `${folderPath}/${filename}` : filename
       const rawUrl = makeRawUrl(relPath)
       setDownloadInfo({ filename, rawUrl })
-      onExported({ path: relPath, filename, rawUrl, note: exportNote, tags: [folder.th, activeSub], addedAt: new Date().toISOString() })
+      onExported({ path: relPath, filename, rawUrl, note: exportNote, tags: [folder.th], addedAt: new Date().toISOString() })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       setPhotoError(`Could not export the WebP. ${message}`)
@@ -327,7 +324,7 @@ export default function EditorTab({ onExported, categories }: Props) {
       filename: current.result.filename,
       rawUrl: current.result.rawUrl,
       note: exportNote,
-      tags: [current.prepared.th, current.prepared.sub],
+      tags: [current.prepared.th],
       addedAt: new Date().toISOString(),
     })
   }, [publish.state, exportNote, onExported])
@@ -437,14 +434,9 @@ export default function EditorTab({ onExported, categories }: Props) {
                 label: 'Category',
                 value: folder.root,
                 opts: rootKeys.map(k => ({ v: k, l: categories[k].label })),
-                onChange: (v: string) => setFolder(f => {
-                  const nextSubs = categories[v]?.subs ?? []
-                  const nextSub = nextSubs.includes(f.sub) ? f.sub : (nextSubs[0] || '')
-                  return { ...f, root: v, sub: nextSub }
-                }),
+                onChange: (v: string) => setFolder(f => ({ ...f, root: v })),
               },
               { label: 'Town Hall', value: folder.th, opts: TH_LEVELS.map(t => ({ v: t, l: t.replace('_', ' ') })), onChange: (v: string) => setFolder(f => ({ ...f, th: v })) },
-              { label: 'Type', value: activeSub, opts: (currentRoot?.subs || []).map(s => ({ v: s, l: subLabel(s) })), onChange: (v: string) => setFolder(f => ({ ...f, sub: v })) },
             ].map(({ label, value, opts, onChange }) => (
               <div key={label}>
                 <div style={{ fontSize: 11, color: 'var(--text-mid)', marginBottom: 3 }}>{label}</div>
@@ -469,7 +461,7 @@ export default function EditorTab({ onExported, categories }: Props) {
         <div>
           <div className="section-label" style={{ marginBottom: 6 }}>Name</div>
           <input value={stem} onChange={event => setStem(event.target.value)}
-            placeholder={sourceName ? sourceStemOf(sourceName) : `${folder.th.toLowerCase().replace('_', '')}_${activeSub.toLowerCase()}_my`}
+            placeholder={sourceName ? sourceStemOf(sourceName) : `${folder.th.toLowerCase().replace('_', '')}_my`}
             style={{ width: '100%', fontSize: 11 }} />
           <div style={{ fontSize: 10, color: 'var(--text-lo)', marginTop: 4 }}>
             Final file: {finalStem}_<span style={{ color: 'var(--accent)' }}>######</span>.webp — six random digits are added when you convert.

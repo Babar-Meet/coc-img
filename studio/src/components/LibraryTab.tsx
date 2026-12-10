@@ -6,13 +6,13 @@ import {
 import type { LibraryItem, HttpStatus } from './types'
 import type { FetchState } from '../hooks/useLibrary'
 import type { CategoryDef } from '../hooks/useCategories'
-import { TH_LEVELS, makeRawUrl, subLabel } from './constants'
+import { TH_LEVELS, makeRawUrl } from './constants'
 
 interface CategoriesHandle {
   all: CategoryDef[]
   addCategory: (def: Omit<CategoryDef, 'builtin'>) => void
   removeCategory: (key: string) => void
-  toCategoryRoots: () => Record<string, { label: string; thPath: (th: string) => string; subs: string[] }>
+  toCategoryRoots: () => Record<string, { label: string; thPath: (th: string) => string }>
 }
 
 interface Props {
@@ -47,17 +47,14 @@ function CopyBtn({
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-function parsePath(path: string, catKeys: string[]): { category: string; th: string; sub: string } {
+function parsePath(path: string, catKeys: string[]): { category: string; th: string } {
   const thMatch = path.match(/TH_(\d+)/)
   const th = thMatch ? `TH_${thMatch[1]}` : ''
   let category = ''
   for (const key of catKeys) {
     if (path.startsWith(key)) { category = key; break }
   }
-  const parts = path.split('/')
-  const thIdx = parts.findIndex(p => /^TH_\d+$/.test(p))
-  const sub = thIdx !== -1 && parts[thIdx + 1] ? parts[thIdx + 1] : ''
-  return { category, th, sub }
+  return { category, th }
 }
 
 function copyText(text: string) {
@@ -74,14 +71,6 @@ function thColor(th: string) {
   if (n >= 13) return '#fbbf24'
   if (n >= 10) return '#34d399'
   return 'var(--accent)'
-}
-function subColor(sub: string) {
-  const map: Record<string, string> = {
-    War: '#f87171', Farming: '#86efac', Progress: '#93c5fd',
-    Art: '#c084fc', Rank: '#fbbf24', Simple: '#67e8f9',
-    Casual: '#a78bfa', Event: '#fb923c', Cookbook: '#f472b6', Impossible: '#f43f5e',
-  }
-  return map[sub] ?? 'var(--text-mid)'
 }
 
 // ── Badge ──────────────────────────────────────────────────────────────────
@@ -180,7 +169,6 @@ function AddCategoryModal({ onAdd, onClose }: {
   const [label, setLabel]   = useState('')
   const [key, setKey]       = useState('')
   const [thPath, setThPath] = useState('')
-  const [subs, setSubs]     = useState('War, Farming, Progress')
 
   function autoKey(l: string) {
     return l.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_/]/g, '')
@@ -197,7 +185,6 @@ function AddCategoryModal({ onAdd, onClose }: {
       key: key.trim(),
       label: label.trim(),
       thPath: thPath.trim(),
-      subs: subs.split(',').map(s => s.trim()).filter(Boolean),
     })
     onClose()
   }
@@ -221,7 +208,6 @@ function AddCategoryModal({ onAdd, onClose }: {
           { label: 'Display Name', value: label, onChange: handleLabelChange, placeholder: 'e.g. Clan Capital Bases' },
           { label: 'Repo Path Key (prefix)', value: key, onChange: setKey, placeholder: 'e.g. clan_capital_img' },
           { label: 'TH Path Template (use {TH})', value: thPath, onChange: setThPath, placeholder: 'e.g. clan_capital_img/{TH}' },
-          { label: 'Sub-folders (comma-separated)', value: subs, onChange: setSubs, placeholder: 'e.g. War, Farming, Progress' },
         ].map(f => (
           <div key={f.label}>
             <div style={{ fontSize: 11, color: 'var(--text-lo)', marginBottom: 4 }}>{f.label}</div>
@@ -231,7 +217,7 @@ function AddCategoryModal({ onAdd, onClose }: {
         ))}
 
         <div style={{ fontSize: 10, color: 'var(--text-lo)', background: 'var(--bg-card)', borderRadius: 6, padding: 8 }}>
-          Preview path: <span style={{ color: 'var(--accent)' }}>{thPath.replace('{TH}', 'TH_18')}/Progress/filename.webp</span>
+          Preview path: <span style={{ color: 'var(--accent)' }}>{thPath.replace('{TH}', 'TH_18')}/filename.webp</span>
         </div>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -258,7 +244,6 @@ export default function LibraryTab({
   const [search, setSearch]           = useState('')
   const [filterCat, setFilterCat]     = useState<string | null>(null)
   const [filterTH, setFilterTH]       = useState<string | null>(null)
-  const [filterSub, setFilterSub]     = useState<string | null>(null)
   const [filterHasNote, setFilterHasNote] = useState(false)
   const [statuses, setStatuses]       = useState<Record<string, HttpStatus>>({})
   const [showAddCat, setShowAddCat]   = useState(false)
@@ -266,7 +251,6 @@ export default function LibraryTab({
   // Quick URL state
   const [genRoot, setGenRoot]     = useState(catKeys[0] ?? '')
   const [genTH, setGenTH]         = useState('TH_18')
-  const [genSub, setGenSub]       = useState(catRoots[catKeys[0]]?.subs[0] ?? '')
   const [genFile, setGenFile]     = useState('')
   const [genResult, setGenResult] = useState<string | null>(null)
   const [genCopied, setGenCopied] = useState(false)
@@ -287,16 +271,9 @@ export default function LibraryTab({
     )
   }, [allParsed, filterCat])
 
-  const availSubs = useMemo(() => {
-    let pool = filterCat ? allParsed.filter(p => p.category === filterCat) : allParsed
-    if (filterTH) pool = pool.filter(p => p.th === filterTH)
-    return [...new Set(pool.map(p => p.sub).filter(Boolean))]
-  }, [allParsed, filterCat, filterTH])
-
-  const filtered = useMemo(() => allParsed.filter(({ item, category, th, sub }) => {
+  const filtered = useMemo(() => allParsed.filter(({ item, category, th }) => {
     if (filterCat     && category !== filterCat) return false
     if (filterTH      && th !== filterTH)        return false
-    if (filterSub     && sub !== filterSub)      return false
     if (filterHasNote && !item.note)             return false
     if (search) {
       const q = search.toLowerCase()
@@ -305,12 +282,12 @@ export default function LibraryTab({
              item.filename.toLowerCase().includes(q)
     }
     return true
-  }), [allParsed, filterCat, filterTH, filterSub, filterHasNote, search])
+  }), [allParsed, filterCat, filterTH, filterHasNote, search])
 
-  const isFiltered = !!(filterCat || filterTH || filterSub || filterHasNote || search)
+  const isFiltered = !!(filterCat || filterTH || filterHasNote || search)
 
   function clearFilters() {
-    setFilterCat(null); setFilterTH(null); setFilterSub(null); setFilterHasNote(false); setSearch('')
+    setFilterCat(null); setFilterTH(null); setFilterHasNote(false); setSearch('')
   }
 
   async function checkStatus(item: LibraryItem) {
@@ -326,7 +303,7 @@ export default function LibraryTab({
   function generateQuickLink() {
     const fname = genFile.trim().replace(/\s+(\.\w+)$/, '$1')
     if (!fname || !genRoot) return
-    const url = makeRawUrl(`${catRoots[genRoot].thPath(genTH)}/${genSub}/${fname}`)
+    const url = makeRawUrl(`${catRoots[genRoot].thPath(genTH)}/${fname}`)
     setGenResult(url); copyText(url)
     setGenCopied(true); setTimeout(() => setGenCopied(false), 2000)
   }
@@ -352,17 +329,12 @@ export default function LibraryTab({
             {
               label: 'Category', value: genRoot,
               opts: catKeys.map(k => ({ v: k, l: catRoots[k].label })),
-              onChange: (v: string) => { setGenRoot(v); setGenSub(catRoots[v]?.subs[0] ?? ''); setGenResult(null) },
+              onChange: (v: string) => { setGenRoot(v); setGenResult(null) },
             },
             {
               label: 'TH Level', value: genTH,
               opts: TH_LEVELS.slice().reverse().map(t => ({ v: t, l: t.replace('_', ' ') })),
               onChange: (v: string) => { setGenTH(v); setGenResult(null) },
-            },
-            {
-              label: 'Sub-folder', value: genSub,
-              opts: (catRoots[genRoot]?.subs ?? []).map(s => ({ v: s, l: subLabel(s) })),
-              onChange: (v: string) => { setGenSub(v); setGenResult(null) },
             },
           ] as const).map(({ label, value, opts, onChange }) => (
             <div key={label}>
@@ -414,7 +386,7 @@ export default function LibraryTab({
                 }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-hi)' }}>{cat.label}</div>
-                    <div style={{ fontSize: 9, color: 'var(--text-lo)', marginTop: 1 }}>{cat.subs.join(' · ')}</div>
+                    <div style={{ fontSize: 9, color: 'var(--text-lo)', marginTop: 1 }}>{cat.thPath}</div>
                   </div>
                   {cat.builtin ? (
                     <span style={{ fontSize: 9, color: 'var(--text-lo)', opacity: .6 }}>built-in</span>
@@ -489,22 +461,15 @@ export default function LibraryTab({
                 <Pill key={catKey}
                   label={catRoots[catKey]?.label ?? catKey}
                   active={filterCat === catKey}
-                  onClick={() => { setFilterCat(filterCat === catKey ? null : catKey); setFilterTH(null); setFilterSub(null) }}
-                  onClear={() => { setFilterCat(null); setFilterTH(null); setFilterSub(null) }} />
+                  onClick={() => { setFilterCat(filterCat === catKey ? null : catKey); setFilterTH(null) }}
+                  onClear={() => { setFilterCat(null); setFilterTH(null) }} />
               ))}
 
               {availTHs.length > 0 && <span style={{ color: 'var(--border)', fontSize: 12 }}>|</span>}
               {availTHs.map(th => (
                 <Pill key={th} label={th.replace('_', ' ')} active={filterTH === th}
-                  onClick={() => { setFilterTH(filterTH === th ? null : th); setFilterSub(null) }}
-                  onClear={() => { setFilterTH(null); setFilterSub(null) }} />
-              ))}
-
-              {filterTH && availSubs.length > 0 && <span style={{ color: 'var(--border)', fontSize: 12 }}>|</span>}
-              {filterTH && availSubs.map(sub => (
-                <Pill key={sub} label={subLabel(sub)} active={filterSub === sub}
-                  onClick={() => setFilterSub(filterSub === sub ? null : sub)}
-                  onClear={() => setFilterSub(null)} />
+                  onClick={() => setFilterTH(filterTH === th ? null : th)}
+                  onClear={() => setFilterTH(null)} />
               ))}
 
               <span style={{ color: 'var(--border)', fontSize: 12 }}>|</span>
@@ -542,7 +507,7 @@ export default function LibraryTab({
             )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
-              {filtered.map(({ item, category, th, sub }) => (
+              {filtered.map(({ item, category, th }) => (
                 <div key={item.path} className="card" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
 
                   {/* Thumbnail 2:1 */}
@@ -570,7 +535,6 @@ export default function LibraryTab({
                   <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {category && <Badge label={catRoots[category]?.label ?? category} color="var(--accent)" />}
                     {th        && <Badge label={th.replace('_', ' ')} color={thColor(th)} />}
-                    {sub       && <Badge label={subLabel(sub)} color={subColor(sub)} />}
                   </div>
 
                   {/* Notes */}

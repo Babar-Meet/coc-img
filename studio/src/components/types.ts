@@ -103,7 +103,6 @@ export type Selection = { kind: 'layer'; id: string } | { kind: 'photo' } | null
 export interface FolderPath {
   root: string
   th: string
-  sub: string
 }
 
 export interface LibraryItem {

@@ -4,13 +4,10 @@ import { ALLOWED_CATEGORIES, BRANCH, RAW_URL_BASE, REPO_NAME, REPO_OWNER, TH_LEV
 export { BRANCH, REPO_NAME, REPO_OWNER, TH_LEVELS }
 export const RAW_BASE = RAW_URL_BASE
 
-export const BASES_SUBS = [...ALLOWED_CATEGORIES['Bases_img/home_village_bases'].subs]
-export const ARMY_SUBS  = [...ALLOWED_CATEGORIES.army_img.subs]
-
-// Map root categories to their sub-path patterns
-export const CATEGORY_ROOTS: Record<string, { label: string; thPath: (th: string) => string; subs: string[] }> = {
-  'Bases_img/home_village_bases': { label: ALLOWED_CATEGORIES['Bases_img/home_village_bases'].label, thPath: th => `Bases_img/home_village_bases/${th}`, subs: BASES_SUBS },
-  'army_img':                     { label: ALLOWED_CATEGORIES.army_img.label,                     thPath: th => `army_img/${th}`,                     subs: ARMY_SUBS  },
+// Map root categories to their TH path patterns
+export const CATEGORY_ROOTS: Record<string, { label: string; thPath: (th: string) => string }> = {
+  'Bases_img/home_village_bases': { label: ALLOWED_CATEGORIES['Bases_img/home_village_bases'].label, thPath: th => `Bases_img/home_village_bases/${th}` },
+  'army_img':                     { label: ALLOWED_CATEGORIES.army_img.label,                     thPath: th => `army_img/${th}`                     },
 }
 
 export const WATERMARK_SOURCES = [

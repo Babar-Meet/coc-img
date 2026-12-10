@@ -29,14 +29,12 @@ export type PublishStage = 'write' | 'scan' | 'commit' | 'push'
 export interface Destination {
   category: string
   th: string
-  sub: string
 }
 
 export interface PrepareSuccess {
   ok: true
   category: string
   th: string
-  sub: string
   filename: string
   relPath: string
   rawUrl: string
@@ -83,9 +81,7 @@ interface RunResult {
   timedOut: boolean
 }
 
-const ALLOWED_LIST_TEXT = Object.entries(ALLOWED_CATEGORIES)
-  .map(([key, def]) => `${key} (${def.subs.join(', ')})`)
-  .join(' or ')
+const ALLOWED_LIST_TEXT = Object.keys(ALLOWED_CATEGORIES).join(' or ')
 const UNSUPPORTED_DESTINATION = `Unsupported destination. Convert & Push writes only to ${ALLOWED_LIST_TEXT}, under ${TH_LEVELS[0]} to ${TH_LEVELS[TH_LEVELS.length - 1]}.`
 
 function failure(status: number, error: string, extra?: Omit<ApiFailure, 'ok' | 'error'>): ApiResult<never> {
@@ -100,25 +96,22 @@ function asString(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
-/** Canonicalize category / TH / sub against the allowlist; never trust a client path. */
+/** Canonicalize category / TH against the allowlist; never trust a client path. */
 export function canonicalDestination(input: unknown): Destination | null {
   const record = asRecord(input)
   if (!record) return null
   const rawCategory = asString(record.category)
   const rawTh = asString(record.th)
-  const rawSub = asString(record.sub)
-  if (rawCategory === null || rawTh === null || rawSub === null) return null
+  if (rawCategory === null || rawTh === null) return null
   const category = Object.keys(ALLOWED_CATEGORIES).find(key => key.toLowerCase() === rawCategory.trim().toLowerCase())
   if (!category) return null
   const th = TH_LEVELS.find(level => level.toLowerCase() === rawTh.trim().toLowerCase())
   if (!th) return null
-  const sub = ALLOWED_CATEGORIES[category].subs.find(name => name.toLowerCase() === rawSub.trim().toLowerCase())
-  if (!sub) return null
-  return { category, th, sub }
+  return { category, th }
 }
 
 export function buildRelPath(destination: Destination, filename: string): string {
-  return `${destination.category}/${destination.th}/${destination.sub}/${filename}`
+  return `${destination.category}/${destination.th}/${filename}`
 }
 
 /** Resolve a repo-relative POSIX path, refusing anything that escapes the repo root. */
@@ -250,7 +243,7 @@ export async function preparePublish(repoRoot: string, rawBody: unknown): Promis
   const branch = branchResult.ok ? branchResult.stdout.trim() : ''
   const ahead = await readGitCount(repoRoot, ['rev-list', '--count', `origin/${BRANCH}..HEAD`])
   const relPath = buildRelPath(destination, filename)
-  const folder = path.join(repoRoot, ...destination.category.split('/'), destination.th, destination.sub)
+  const folder = path.join(repoRoot, ...destination.category.split('/'), destination.th)
   let dirExists = false
   try {
     dirExists = fs.statSync(folder).isDirectory()
@@ -264,7 +257,6 @@ export async function preparePublish(repoRoot: string, rawBody: unknown): Promis
       ok: true,
       category: destination.category,
       th: destination.th,
-      sub: destination.sub,
       filename,
       relPath,
       rawUrl: rawUrlForPath(relPath),

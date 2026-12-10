@@ -5,7 +5,6 @@ export interface CategoryDef {
   key: string        // repo path prefix, e.g. "clan_capital_img"
   label: string      // display name, e.g. "Clan Capital"
   thPath: string     // path template: use "{TH}" as placeholder, e.g. "clan_capital_img/{TH}"
-  subs: string[]     // sub-folder names, comma-separated on entry
   builtin?: boolean  // built-in categories can't be deleted
 }
 
@@ -15,7 +14,6 @@ const BUILT_IN: CategoryDef[] = Object.entries(ALLOWED_CATEGORIES).map(([key, de
   key,
   label: def.label,
   thPath: `${key}/{TH}`,
-  subs: [...def.subs],
   builtin: true,
 }))
 
@@ -42,13 +40,12 @@ export function useCategories() {
   }
 
   // Convert to the shape CATEGORY_ROOTS uses (for backward compat)
-  function toCategoryRoots(): Record<string, { label: string; thPath: (th: string) => string; subs: string[] }> {
-    const result: Record<string, { label: string; thPath: (th: string) => string; subs: string[] }> = {}
+  function toCategoryRoots(): Record<string, { label: string; thPath: (th: string) => string }> {
+    const result: Record<string, { label: string; thPath: (th: string) => string }> = {}
     for (const c of all) {
       result[c.key] = {
         label: c.label,
         thPath: (th: string) => c.thPath.replace('{TH}', th),
-        subs: c.subs,
       }
     }
     return result

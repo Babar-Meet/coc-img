@@ -4,7 +4,6 @@ import { copyText } from '../lib/clipboard'
 export interface PublishDestination {
   category: string
   th: string
-  sub: string
 }
 
 export interface PrepareInfo extends PublishDestination {
@@ -104,7 +103,6 @@ function isPrepareInfo(value: unknown): value is PrepareInfo {
     && typeof record.rawUrl === 'string'
     && typeof record.category === 'string'
     && typeof record.th === 'string'
-    && typeof record.sub === 'string'
     && typeof record.canPush === 'boolean'
 }
 
@@ -172,7 +170,6 @@ export function usePublish() {
     const response = await postJson<PrepareInfo>('/api/publish/prepare', {
       category: destination.category,
       th: destination.th,
-      sub: destination.sub,
       stem,
     })
     if (operationRef.current !== token) return
@@ -221,7 +218,6 @@ export function usePublish() {
     const response = await postJson<PublishResult>('/api/publish', {
       category: prepared.category,
       th: prepared.th,
-      sub: prepared.sub,
       filename: prepared.filename,
       data,
     })
